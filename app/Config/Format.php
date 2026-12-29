@@ -61,4 +61,14 @@ class Format extends BaseConfig
         'application/xml'  => 0,
         'text/xml'         => 0,
     ];
+
+    /**
+     * --------------------------------------------------------------------------
+     * JSON Encode Depth
+     * --------------------------------------------------------------------------
+     *
+     * Sets the maximum depth passed to json_encode() for the JSON formatter
+     * and the setJSON()/respond() helpers. Must be greater than zero.
+     */
+    public int $jsonEncodeDepth = 512;
 }
