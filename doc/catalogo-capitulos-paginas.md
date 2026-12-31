@@ -58,6 +58,10 @@
 }
 ```
 
+A lista e o detalhe também trazem `views`. A lista traz `read` (se o usuário já
+abriu o capítulo). O detalhe traz `previous_id`, `next_id`, `comments_count` e
+`page` (onde o usuário parou). Veja [leitura-comentarios.md](leitura-comentarios.md).
+
 ## Páginas — rotas
 
 | Método | Rota | Descrição |

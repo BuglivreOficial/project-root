@@ -108,6 +108,10 @@ curl -X POST "http://<host>:8080/api/mangas" \
   para `cover_url`, repete a URL externa).
 - `cover_url`: preenchido apenas quando a capa foi informada por URL.
 
+A lista e o detalhe também trazem `views` e `latest_chapters` (os dois capítulos
+de maior número). O detalhe traz ainda `comments_count`, `first_chapter_id` e
+`last_read` (onde o usuário parou, ou `null`).
+
 ## Listagem — query string
 
 | Parâmetro | Descrição |
@@ -119,7 +123,9 @@ curl -X POST "http://<host>:8080/api/mangas" \
 | `author_id` | Filtra por autor |
 | `type_id` | Filtra por tipo |
 | `category_ids` | Um id (`5`) ou vários separados por vírgula (`1,2`) |
-| `sort` | `id`, `status`, `created_at`, `updated_at` (padrão `id`) |
+| `category_match` | `any` (padrão: tem pelo menos uma das categorias) ou `all` (tem todas) |
+| `sort` | `id`, `status`, `created_at`, `updated_at`, `views` ou `last_chapter` (capítulo mais novo primeiro) (padrão `id`) |
+| `period` | Só com `sort=views`: `day`, `week` ou `month`. Traz só mangás lidos no período e o total em `period_views` |
 | `order` | `asc` ou `desc` (padrão `asc`) |
 
 ## Atualização (`PATCH /api/mangas/{id}`)

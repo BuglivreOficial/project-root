@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 
 use App\Libraries\MediaStorage;
 use App\Models\ChapterModel;
+use App\Models\CommentModel;
 use App\Models\MangaModel;
 use App\Models\PageModel;
 use CodeIgniter\Database\Exceptions\DatabaseException;
@@ -56,8 +57,12 @@ class Chapter extends ApiController
             return $this->failNotFound('Capítulo não encontrado.');
         }
 
-        $data          = $this->present($row);
-        $data['pages'] = $this->pages((int) $row['id']);
+        $data                   = $this->present($row);
+        $data['pages']          = $this->pages($id);
+        $data['previous_id']    = $this->neighbor($row, '<', 'DESC');
+        $data['next_id']        = $this->neighbor($row, '>', 'ASC');
+        $data['comments_count'] = (new CommentModel())->where('chapter_id', $id)->countAllResults();
+        $data['page']           = (int) ($this->readPages([$id])[$id] ?? 1);
 
         return $this->respond(['data' => $data]);
     }
@@ -273,11 +278,13 @@ class Chapter extends ApiController
 
         $ids   = array_map(static fn ($r) => (int) $r['id'], $rows);
         $counts = $this->pageCounts($ids);
+        $read   = $this->readPages($ids);
 
         $result = [];
         foreach ($rows as $row) {
             $data                 = $this->present($row);
             $data['pages_count']  = $counts[(int) $row['id']] ?? 0;
+            $data['read']         = isset($read[(int) $row['id']]);
             $result[]             = $data;
         }
 
@@ -285,7 +292,7 @@ class Chapter extends ApiController
     }
 
     /**
-     * @return array{id: int, manga_id: int, number: string, title: ?string, created_at: ?string, updated_at: ?string, deleted_at: ?string, purge_at: ?string}
+     * @return array{id: int, manga_id: int, number: string, title: ?string, views: int, created_at: ?string, updated_at: ?string, deleted_at: ?string, purge_at: ?string}
      */
     private function present(array $row): array
     {
@@ -294,11 +301,40 @@ class Chapter extends ApiController
             'manga_id'   => (int) $row['manga_id'],
             'number'     => (string) $row['number'],
             'title'      => $row['title'],
+            'views'      => (int) $row['views'],
             'created_at' => $row['created_at'],
             'updated_at' => $row['updated_at'],
             'deleted_at' => $row['deleted_at'] ?? null,
             'purge_at'   => $row['purge_at'] ?? null,
         ];
+    }
+
+    /**
+     * Página em que o usuário parou em cada capítulo já aberto.
+     *
+     * @param list<int> $chapterIds
+     *
+     * @return array<int, string>
+     */
+    private function readPages(array $chapterIds): array
+    {
+        return array_column(
+            db_connect()->table('reading_history')->select('chapter_id, page')
+                ->where('user_id', auth()->id())->whereIn('chapter_id', $chapterIds)->get()->getResultArray(),
+            'page',
+            'chapter_id',
+        );
+    }
+
+    /**
+     * Id do capítulo anterior ou do próximo, pelo número.
+     */
+    private function neighbor(array $row, string $operator, string $order): ?int
+    {
+        $found = (new ChapterModel())->where('manga_id', $row['manga_id'])
+            ->where('number ' . $operator, $row['number'])->orderBy('number', $order)->first();
+
+        return $found === null ? null : (int) $found['id'];
     }
 
     /**

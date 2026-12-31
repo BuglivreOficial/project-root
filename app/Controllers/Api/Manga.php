@@ -8,6 +8,7 @@ use App\Libraries\MediaStorage;
 use App\Models\AuthorModel;
 use App\Models\CategoryModel;
 use App\Models\ChapterModel;
+use App\Models\CommentModel;
 use App\Models\MangaModel;
 use App\Models\MangaNameModel;
 use App\Models\PageModel;
@@ -30,7 +31,9 @@ use RuntimeException;
 class Manga extends ApiController
 {
     private const STATUSES     = ['em_andamento', 'completo', 'cancelado', 'hiato'];
-    private const SORTABLE     = ['id', 'status', 'created_at', 'updated_at'];
+    private const SORTABLE     = ['id', 'status', 'created_at', 'updated_at', 'views'];
+    /** Dias de cada período aceito em ?sort=views&period=. */
+    private const PERIODS      = ['day' => 1, 'week' => 7, 'month' => 30];
     private const DEFAULT_SORT = 'id';
     private const MAX_SYNOPSIS = 5000;
     private const MAX_NAME     = 200;
@@ -61,8 +64,33 @@ class Manga extends ApiController
 
         $data                    = $this->decorate([$row])[0];
         $data['chapters_count']  = (new ChapterModel())->where('manga_id', $id)->countAllResults();
+        $data['comments_count']  = (new CommentModel())->where('manga_id', $id)->where('chapter_id', null)->countAllResults();
+        $data['last_read']       = $this->lastRead($id);
+
+        $first                    = (new ChapterModel())->where('manga_id', $id)->orderBy('number', 'ASC')->first();
+        $data['first_chapter_id'] = $first === null ? null : (int) $first['id'];
 
         return $this->respond(['data' => $data]);
+    }
+
+    /**
+     * Último capítulo que o usuário leu deste mangá, para o botão de continuar.
+     */
+    private function lastRead(int $mangaId): ?array
+    {
+        $row = db_connect()->table('reading_history h')
+            ->select('h.chapter_id, h.page, c.number, c.title')
+            ->join('chapters c', 'c.id = h.chapter_id AND c.deleted_at IS NULL')
+            ->where(['h.user_id' => auth()->id(), 'h.manga_id' => $mangaId])
+            ->orderBy('h.read_at', 'DESC')->orderBy('h.id', 'DESC')
+            ->get(1)->getRowArray();
+
+        return $row === null ? null : [
+            'id'     => (int) $row['chapter_id'],
+            'number' => (string) $row['number'],
+            'title'  => $row['title'],
+            'page'   => (int) $row['page'],
+        ];
     }
 
     // -----------------------------------------------------------------
@@ -348,7 +376,7 @@ class Manga extends ApiController
             return $this->failValidationErrors(['category_ids' => 'Informe ids de categoria válidos.']);
         }
         if ($categoryIds !== null) {
-            $ids = $this->mangaIdsForCategories($categoryIds);
+            $ids = $this->mangaIdsForCategories($categoryIds, $this->request->getGet('category_match') === 'all');
             if ($ids === []) {
                 return $this->emptyPage($perPage);
             }
@@ -364,7 +392,7 @@ class Manga extends ApiController
             $model->whereIn('id', $ids);
         }
 
-        $model->orderBy($this->sortField(self::SORTABLE, self::DEFAULT_SORT), $this->sortOrder());
+        $this->applySort($model);
 
         $rows = $model->paginate($perPage);
 
@@ -400,19 +428,85 @@ class Manga extends ApiController
 
     /**
      * @param list<int> $categoryIds
+     * @param bool      $all true = mangás que têm todas as categorias; false = qualquer uma delas
      *
      * @return list<int>
      */
-    private function mangaIdsForCategories(array $categoryIds): array
+    private function mangaIdsForCategories(array $categoryIds, bool $all): array
     {
         $db = db_connect();
 
         $rows = $db->table('manga_categories')
             ->select('manga_id')
             ->whereIn('category_id', $categoryIds)
+            ->groupBy('manga_id')
+            ->having('COUNT(*) >=', $all ? count($categoryIds) : 1)
             ->get()->getResultArray();
 
-        return array_values(array_unique(array_map(static fn ($r) => (int) $r['manga_id'], $rows)));
+        return array_map(static fn ($r) => (int) $r['manga_id'], $rows);
+    }
+
+    /**
+     * Além das colunas de SORTABLE, aceita ?sort=last_chapter (atualizados há pouco; sem capítulos por último) e
+     * ?sort=views&period=day|week|month (só mangás lidos no período, do mais lido para o menos).
+     */
+    private function applySort(MangaModel $model): void
+    {
+        $sort   = $this->request->getGet('sort');
+        $period = $this->request->getGet('period');
+
+        if ($sort === 'views' && is_string($period) && isset(self::PERIODS[$period])) {
+            $since = db_connect()->escape(Time::now()->subDays(self::PERIODS[$period])->format('Y-m-d H:i:s'));
+            $model->select('mangas.*, pv.total AS period_views')
+                ->join($this->sql("(SELECT manga_id, COUNT(*) AS total FROM {chapter_views} WHERE created_at >= {$since} GROUP BY manga_id) pv"),
+                    $this->sql('pv.manga_id = {mangas}.id'), 'inner', false)
+                ->orderBy('pv.total', 'DESC')->orderBy('mangas.id', 'DESC');
+
+            return;
+        }
+
+        if ($sort === 'last_chapter') {
+            $model->select('mangas.*')
+                ->join($this->sql('(SELECT manga_id, MAX(created_at) AS last_at FROM {chapters} WHERE deleted_at IS NULL GROUP BY manga_id) lc'),
+                    $this->sql('lc.manga_id = {mangas}.id'), 'left', false)
+                ->orderBy('lc.last_at', 'DESC')->orderBy('mangas.id', 'DESC');
+
+            return;
+        }
+
+        $model->orderBy($this->sortField(self::SORTABLE, self::DEFAULT_SORT), $this->sortOrder());
+        // Desempate fixo, para um item não se repetir em duas páginas
+        $model->orderBy('id', 'DESC');
+    }
+
+    /**
+     * Dois capítulos de maior número de cada mangá.
+     *
+     * @param list<int> $mangaIds
+     *
+     * @return array<int, list<array<string, mixed>>>
+     */
+    private function latestChapters(array $mangaIds): array
+    {
+        $rows = db_connect()->query(
+            $this->sql('SELECT id, manga_id, number, created_at FROM ('
+            . 'SELECT id, manga_id, number, created_at,'
+            . ' ROW_NUMBER() OVER (PARTITION BY manga_id ORDER BY number DESC) AS position'
+            . ' FROM {chapters} WHERE deleted_at IS NULL AND manga_id IN ?'
+            . ') ranked WHERE position <= 2 ORDER BY manga_id, position'),
+            [$mangaIds],
+        )->getResultArray();
+
+        $result = [];
+        foreach ($rows as $row) {
+            $result[(int) $row['manga_id']][] = [
+                'id'         => (int) $row['id'],
+                'number'     => (string) $row['number'],
+                'created_at' => $this->isoDate($row['created_at']),
+            ];
+        }
+
+        return $result;
     }
 
     /**
@@ -461,6 +555,7 @@ class Manga extends ApiController
         }
 
         $catsByManga = $this->categoriesByManga($ids);
+        $latest      = $this->latestChapters($ids);
         $authors     = $this->nameMap('authors', array_column($rows, 'author_id'));
         $types       = $this->nameMap('types', array_column($rows, 'type_id'));
 
@@ -494,6 +589,9 @@ class Manga extends ApiController
                 'type_id'      => (int) $row['type_id'],
                 'type'         => $types[(int) $row['type_id']] ?? null,
                 'categories'   => $catsByManga[$id] ?? [],
+                'views'        => (int) $row['views'],
+                'period_views' => isset($row['period_views']) ? (int) $row['period_views'] : null,
+                'latest_chapters' => $latest[$id] ?? [],
                 'created_at'   => $row['created_at'],
                 'updated_at'   => $row['updated_at'],
                 'deleted_at'   => $row['deleted_at'] ?? null,

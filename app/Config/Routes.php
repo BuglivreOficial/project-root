@@ -85,6 +85,27 @@ $routes->group('api', ['filter' => 'tokens'], static function ($routes) {
     $routes->post('chapters/(:num)/restore', 'Api\Chapter::restore/$1', $manager);
     $routes->delete('chapters/(:num)/force', 'Api\Chapter::forceDelete/$1', $root);
 
+    // --- Leitura: views, progresso e histórico do próprio usuário ---
+    $routes->post('chapters/(:num)/view', 'Api\Reading::view/$1');
+    $routes->put('chapters/(:num)/progress', 'Api\Reading::progress/$1');
+    $routes->get('history', 'Api\Reading::history');
+    $routes->delete('history', 'Api\Reading::clear');
+    $routes->delete('history/(:num)', 'Api\Reading::remove/$1');
+
+    // --- Comentários ---
+    $routes->get('mangas/(:num)/comments', 'Api\Comment::mangaList/$1');
+    $routes->post('mangas/(:num)/comments', 'Api\Comment::createOnManga/$1');
+    $routes->get('chapters/(:num)/comments', 'Api\Comment::chapterList/$1');
+    $routes->post('chapters/(:num)/comments', 'Api\Comment::createOnChapter/$1');
+    $routes->get('comments/reported', 'Api\Comment::reported', $manager);
+    $routes->get('comments/(:num)/replies', 'Api\Comment::replies/$1');
+    $routes->post('comments/(:num)/replies', 'Api\Comment::reply/$1');
+    $routes->delete('comments/(:num)', 'Api\Comment::delete/$1');
+    $routes->put('comments/(:num)/like', 'Api\Comment::like/$1');
+    $routes->delete('comments/(:num)/like', 'Api\Comment::unlike/$1');
+    $routes->post('comments/(:num)/report', 'Api\Comment::report/$1');
+    $routes->delete('comments/(:num)/reports', 'Api\Comment::dismissReports/$1', $manager);
+
     // --- Páginas ---
     $routes->post('chapters/(:num)/pages', 'Api\Page::create/$1', $manager);
     $routes->post('chapters/(:num)/pages/cbz', 'Api\Page::uploadCbz/$1', $manager);
