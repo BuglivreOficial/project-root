@@ -33,7 +33,7 @@ class Chapter extends ApiController
 
     public function list(int $mangaId): ResponseInterface
     {
-        if ((new MangaModel())->find($mangaId) === null) {
+        if ($this->visibleManga($mangaId) === null) {
             return $this->failNotFound('Mangá não encontrado.');
         }
 
@@ -51,7 +51,7 @@ class Chapter extends ApiController
 
     public function show(int $id): ResponseInterface
     {
-        $row = (new ChapterModel())->find($id);
+        $row = $this->activeChapter($id);
 
         if ($row === null) {
             return $this->failNotFound('Capítulo não encontrado.');

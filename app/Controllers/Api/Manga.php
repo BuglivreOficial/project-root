@@ -56,7 +56,7 @@ class Manga extends ApiController
 
     public function show(int $id): ResponseInterface
     {
-        $row = (new MangaModel())->find($id);
+        $row = $this->visibleManga($id);
 
         if ($row === null) {
             return $this->failNotFound('Mangá não encontrado.');
@@ -353,6 +353,19 @@ class Manga extends ApiController
             $model->onlyDeleted();
         }
 
+        if (! $this->canViewAdult()) {
+            $model->where('adult', 0);
+        }
+
+        $adult = $this->request->getGet('adult');
+        if ($adult !== null && $adult !== '') {
+            $adult = $this->boolean($adult);
+            if ($adult === null) {
+                return $this->failValidationErrors(['adult' => 'Use 1 (só 18+) ou 0 (só livres).']);
+            }
+            $model->where('adult', (int) $adult);
+        }
+
         $status = $this->request->getGet('status');
         if (is_string($status) && $status !== '') {
             if (! in_array($status, self::STATUSES, true)) {
@@ -584,6 +597,7 @@ class Manga extends ApiController
                 'cover_url'    => $coverUrl,
                 'synopsis'     => $row['synopsis'],
                 'status'       => $row['status'],
+                'adult'        => (bool) $row['adult'],
                 'author_id'    => (int) $row['author_id'],
                 'author'       => $authors[(int) $row['author_id']] ?? null,
                 'type_id'      => (int) $row['type_id'],
@@ -660,7 +674,7 @@ class Manga extends ApiController
     // -----------------------------------------------------------------
 
     /**
-     * Valida author_id, type_id, status e synopsis.
+     * Valida author_id, type_id, status, adult e synopsis.
      *
      * @return array<string, mixed>|ResponseInterface
      */
@@ -678,6 +692,18 @@ class Manga extends ApiController
             }
         } elseif ($required) {
             $data['status'] = 'em_andamento';
+        }
+
+        if (array_key_exists('adult', $body)) {
+            $adult = $this->boolean($body['adult']);
+            if ($adult === null) {
+                $errors['adult'] = 'Informe true (18+) ou false (livre).';
+            } else {
+                $data['adult'] = (int) $adult;
+            }
+        } elseif ($required) {
+            // Sem a marcação, fica 18+: o erro mais seguro é esconder demais
+            $data['adult'] = 1;
         }
 
         if (array_key_exists('synopsis', $body)) {
@@ -718,6 +744,16 @@ class Manga extends ApiController
         }
 
         return $errors === [] ? $data : $this->failValidationErrors($errors);
+    }
+
+    /** Aceita true/false do JSON e 1/0 de formulário ou da URL; null quando não é nenhum deles. */
+    private function boolean(mixed $value): ?bool
+    {
+        return match ($value) {
+            true, 1, '1', 'true'    => true,
+            false, 0, '0', 'false' => false,
+            default                 => null,
+        };
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Controllers\Api;
 
 use App\Controllers\BaseController;
+use App\Libraries\AgeGate;
 use CodeIgniter\API\ResponseTrait;
 use CodeIgniter\HTTP\ResponseInterface;
 use CodeIgniter\I18n\Time;
@@ -28,11 +29,44 @@ class Profiler extends BaseController
                 'username' => $user->username,
                 'rule'     => $user->getGroups(),
                 'email'    => $user->email,
+                'birth_date'     => $user->birth_date,
+                'can_view_adult' => AgeGate::canViewAdult($user),
                 'deletion_scheduled_at' => $pending?->expires->format(DATE_ATOM),
                 'banned'   => $user->isBanned(),
                 'banned_message' => $user->banned_message,
             ],
         ], 200);
+    }
+
+    /**
+     * Grava a data de nascimento uma única vez, para um menor não trocar a idade depois.
+     * Para corrigir um engano, um administrador apaga a data em admin/users/{id}/birth-date.
+     */
+    public function setBirthDate(): ResponseInterface
+    {
+        $data      = $this->request->is('json') ? (array) $this->request->getJSON(true) : $this->request->getRawInput();
+        $birthDate = $data['birth_date'] ?? null;
+
+        if (! AgeGate::isValidBirthDate($birthDate)) {
+            return $this->response->setStatusCode(422)
+                ->setJSON(['errors' => ['birth_date' => 'Informe uma data de nascimento válida (AAAA-MM-DD).']]);
+        }
+
+        $user = auth()->user();
+        $db   = db_connect();
+        $db->table('users')->where('id', $user->id)->where('birth_date', null)->update(['birth_date' => $birthDate]);
+
+        if ($db->affectedRows() !== 1) {
+            return $this->response->setStatusCode(409)
+                ->setJSON(['message' => 'A data de nascimento já foi informada e não pode ser trocada.']);
+        }
+
+        $user->birth_date = $birthDate;
+
+        return $this->response->setJSON(['data' => [
+            'birth_date'     => $birthDate,
+            'can_view_adult' => AgeGate::canViewAdult($user),
+        ]]);
     }
 
     public function delete(): ResponseInterface

@@ -38,6 +38,7 @@ capa como arquivo).
 | `cover_url` | — | URL `https://` (até 500 caracteres). Não é baixada, apenas guardada |
 | `synopsis` | não | texto até 5.000 caracteres |
 | `status` | não | `em_andamento` (padrão), `completo`, `cancelado`, `hiato` |
+| `adult` | não | `true` (18+, padrão) ou `false` (livre). Veja [conteudo-adulto.md](conteudo-adulto.md) |
 | `author_id` | sim | id de um autor existente |
 | `type_id` | sim | id de um tipo existente |
 | `category_ids` | sim | lista com ≥ 1 id de categoria existente, sem repetição |
@@ -120,6 +121,7 @@ de maior número). O detalhe traz ainda `comments_count`, `first_chapter_id` e
 | `limit` | Itens por página (padrão 20, máximo 100) |
 | `search` | Busca em **todos** os nomes do mangá |
 | `status` | `em_andamento`, `completo`, `cancelado` ou `hiato` (valor inválido → `422`) |
+| `adult` | `1` (só 18+) ou `0` (só livres). Quem não pode ver 18+ nunca os recebe |
 | `author_id` | Filtra por autor |
 | `type_id` | Filtra por tipo |
 | `category_ids` | Um id (`5`) ou vários separados por vírgula (`1,2`) |

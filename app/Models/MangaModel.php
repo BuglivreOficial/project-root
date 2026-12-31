@@ -12,7 +12,7 @@ class MangaModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = true;
     protected $protectFields    = true;
-    protected $allowedFields    = ['cover', 'synopsis', 'status', 'author_id', 'type_id'];
+    protected $allowedFields    = ['cover', 'synopsis', 'status', 'adult', 'author_id', 'type_id'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;

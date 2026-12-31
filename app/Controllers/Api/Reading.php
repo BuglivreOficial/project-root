@@ -84,6 +84,8 @@ class Reading extends ApiController
     /** Um item por mangá, com o último capítulo lido, do mais recente para o mais antigo. */
     public function history(): ResponseInterface
     {
+        // Antes de montar a consulta: conferir o grupo faz outra, que apagaria os apelidos das tabelas
+        $adult   = $this->canViewAdult();
         $perPage = $this->perPage();
         $model   = (new ReadingHistoryModel())
             ->select('reading_history.*, c.number, c.title, m.cover, n.name')
@@ -99,6 +101,10 @@ class Reading extends ApiController
                 . ' OR (h.read_at = {reading_history}.read_at AND h.id > {reading_history}.id)))'), null, false)
             ->orderBy('reading_history.read_at', 'DESC')
             ->orderBy('reading_history.id', 'DESC');
+
+        if (! $adult) {
+            $model->where('m.adult', 0);
+        }
 
         $rows = $model->paginate($perPage);
 

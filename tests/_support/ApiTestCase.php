@@ -152,6 +152,7 @@ abstract class ApiTestCase extends CIUnitTestCase
             'cover'      => 'https://example.com/' . $suffix . '.jpg',
             'synopsis'   => 'Sinopse de teste.',
             'status'     => 'em_andamento',
+            'adult'      => 0,
             'author_id'  => $authorId,
             'type_id'    => $typeId,
             'created_at' => date('Y-m-d H:i:s'),

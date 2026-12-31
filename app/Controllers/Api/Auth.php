@@ -3,6 +3,7 @@
 namespace App\Controllers\Api;
 
 use App\Controllers\BaseController;
+use App\Libraries\AgeGate;
 use CodeIgniter\HTTP\ResponseInterface;
 use CodeIgniter\API\ResponseTrait;
 use CodeIgniter\Shield\Entities\User;
@@ -29,6 +30,13 @@ class Auth extends BaseController
             return $this->failValidationErrors($this->validator->getErrors());
         }
 
+        // Opcional para não quebrar versões antigas do app: sem ela, a conta não vê conteúdo 18+
+        $birthDate = $this->request->getVar('birth_date');
+
+        if ($birthDate !== null && ! AgeGate::isValidBirthDate($birthDate)) {
+            return $this->failValidationErrors(['birth_date' => 'Informe uma data de nascimento válida (AAAA-MM-DD).']);
+        }
+
         // 3. Instancia o provedor de usuários do Shield
         $users = auth()->getProvider();
 
@@ -45,7 +53,13 @@ class Auth extends BaseController
         }
 
         // 6. Recupera o usuário recém-criado com o ID gerado e adiciona ao grupo padrão ('user')
-        $user = $users->findById($users->getInsertID());
+        $userId = $users->getInsertID();
+
+        if ($birthDate !== null) {
+            db_connect()->table('users')->where('id', $userId)->update(['birth_date' => $birthDate]);
+        }
+
+        $user = $users->findById($userId);
         $users->addToDefaultGroup($user);
 
         // 7. Gera o Access Token para autenticação nas próximas requisições da API

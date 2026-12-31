@@ -282,6 +282,23 @@ class Users extends BaseController
     /**
      * Busca o usuário alvo. Rejeita IDs que não sejam inteiros positivos.
      */
+    /** Apaga a data de nascimento, para a pessoa informar de novo depois de um engano. */
+    public function resetBirthDate($id = null): ResponseInterface
+    {
+        $targetUser = $this->findTargetUser($id);
+        if ($targetUser === null) {
+            return $this->failNotFound('Usuário não encontrado.');
+        }
+
+        if (! $this->canManageUser($targetUser)) {
+            return $this->failForbidden('Você não tem permissão para alterar um usuário com cargo igual ou superior ao seu.');
+        }
+
+        db_connect()->table('users')->where('id', $targetUser->id)->update(['birth_date' => null]);
+
+        return $this->respond(['status' => true, 'message' => 'Data de nascimento apagada.']);
+    }
+
     private function findTargetUser($id): ?User
     {
         $id = (string) $id;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Api;
 
 use App\Controllers\BaseController;
+use App\Libraries\AgeGate;
 use App\Models\ChapterModel;
 use App\Models\MangaModel;
 use App\Traits\CatalogHelpers;
@@ -32,14 +33,29 @@ abstract class ApiController extends BaseController
         return $this->fail($errors, 422, $code, $message);
     }
 
+    protected function canViewAdult(): bool
+    {
+        return AgeGate::canViewAdult(auth()->user());
+    }
+
     /**
-     * Capítulo que os leitores podem abrir: nem ele nem o mangá estão na lixeira.
+     * Mangá que o usuário pode ver. O 18+ responde como se não existisse para quem não tem idade.
+     */
+    protected function visibleManga(int $id): ?array
+    {
+        $manga = (new MangaModel())->find($id);
+
+        return $manga !== null && (! $manga['adult'] || $this->canViewAdult()) ? $manga : null;
+    }
+
+    /**
+     * Capítulo que o usuário pode abrir: nem ele nem o mangá estão na lixeira, e a idade permite.
      */
     protected function activeChapter(int $id): ?array
     {
         $chapter = (new ChapterModel())->find($id);
 
-        return $chapter !== null && (new MangaModel())->find($chapter['manga_id']) !== null ? $chapter : null;
+        return $chapter !== null && $this->visibleManga((int) $chapter['manga_id']) !== null ? $chapter : null;
     }
 
     /**

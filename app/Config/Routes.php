@@ -25,6 +25,9 @@ $routes->group('api/profile', ['filter' => 'tokens'], static function ($routes) 
 
     // Cancelar exclusão agendada (restaurar estado da conta)
     $routes->patch('restore', 'Api\Profiler::cancelDelete');
+
+    // Informar a data de nascimento (uma única vez)
+    $routes->put('birth-date', 'Api\Profiler::setBirthDate');
 });
 
 //Rotas de conteúdo (catálogo de mangás)
@@ -126,6 +129,9 @@ $routes->group('api/admin/users', ['filter' => 'api-group:admin,superadmin'], st
     // Status de banimento (PATCH para atualizar estado, DELETE para remover ban)
     $routes->patch('(:num)/ban', 'Api\Users::ban/$1');
     $routes->delete('(:num)/ban', 'Api\Users::unban/$1');
+
+    // Apagar a data de nascimento informada errada
+    $routes->delete('(:num)/birth-date', 'Api\Users::resetBirthDate/$1');
 
     // Grupos do usuário (PUT/PATCH para definir/trocar, DELETE para revogar)
     $routes->put('(:num)/group', 'Api\Users::changeGroup/$1');

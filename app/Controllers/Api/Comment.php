@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Api;
 
-use App\Models\ChapterModel;
 use App\Models\CommentModel;
-use App\Models\MangaModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
@@ -25,7 +23,7 @@ class Comment extends ApiController
 
     public function mangaList(int $mangaId): ResponseInterface
     {
-        if ((new MangaModel())->find($mangaId) === null) {
+        if ($this->visibleManga($mangaId) === null) {
             return $this->failNotFound('Mangá não encontrado.');
         }
 
@@ -72,7 +70,7 @@ class Comment extends ApiController
 
     public function createOnManga(int $mangaId): ResponseInterface
     {
-        if ((new MangaModel())->find($mangaId) === null) {
+        if ($this->visibleManga($mangaId) === null) {
             return $this->failNotFound('Mangá não encontrado.');
         }
 
@@ -268,6 +266,8 @@ class Comment extends ApiController
 
     private function visible(int $id): ?array
     {
-        return (new CommentModel())->find($id);
+        $comment = (new CommentModel())->find($id);
+
+        return $comment !== null && $this->visibleManga((int) $comment['manga_id']) !== null ? $comment : null;
     }
 }
