@@ -96,11 +96,11 @@ $routes->group('api', ['filter' => 'tokens'], static function ($routes) {
 /*************************************************************************************************************************************************************** */
 
 //Rota de análises
-$routes->get('api/admin/analysis', 'Api\Info::analysis');
+$routes->get('api/admin/analysis', 'Api\Info::analysis', ['filter' => ['tokens', 'api-group:admin,superadmin']]);
 
 $routes->group('api/admin/users', ['filter' => 'api-group:admin,superadmin'], static function ($routes) {
     // Listar usuários (com filtros via query string: ?page=1&status=active)
-    $routes->get('/', 'Api\Users::index');
+    $routes->get('/', 'Api\Users::list');
 
     // Status de banimento (PATCH para atualizar estado, DELETE para remover ban)
     $routes->patch('(:num)/ban', 'Api\Users::ban/$1');
