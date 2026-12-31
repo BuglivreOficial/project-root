@@ -17,6 +17,10 @@ histórico, e responde `404` no detalhe, nos capítulos, nas páginas, nos
 comentários, nas views e no progresso. A idade é conferida a cada chamada, então
 o conteúdo aparece sozinho no dia do aniversário.
 
+As listas e os detalhes de categorias, tipos e autores seguem a mesma regra: quem
+não pode ver 18+ só recebe os nomes usados em algum mangá livre. Uma categoria
+adulta posta por engano em um mangá livre aparece para todos.
+
 Os arquivos de imagem são públicos, com nomes aleatórios. A API só entrega o
 endereço deles a quem pode ver o mangá.
 

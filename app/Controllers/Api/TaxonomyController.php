@@ -53,7 +53,7 @@ abstract class TaxonomyController extends ApiController
 
     public function show(int $id): ResponseInterface
     {
-        $row = $this->model()->find($id);
+        $row = $this->visibleModel()->find($id);
 
         if ($row === null) {
             return $this->failNotFound('Registro não encontrado.');
@@ -233,10 +233,34 @@ abstract class TaxonomyController extends ApiController
         return new $this->modelClass();
     }
 
+    /**
+     * Para quem não pode ver 18+, só os nomes usados em algum mangá livre: o nome de uma
+     * categoria adulta também é conteúdo adulto. Os que ainda não têm mangá também ficam de fora.
+     */
+    private function visibleModel(): Model
+    {
+        $adult = $this->canViewAdult();
+        $model = $this->model();
+
+        if ($adult) {
+            return $model;
+        }
+
+        $used = $this->usageTable === 'mangas'
+            ? 'SELECT {mangas}.' . $this->usageColumn . ' FROM {mangas}'
+            : 'SELECT u.' . $this->usageColumn . ' FROM {' . $this->usageTable . '} u JOIN {mangas} ON {mangas}.id = u.manga_id';
+
+        return $model->where(
+            $this->sql('id IN (' . $used . ' WHERE {mangas}.adult = 0 AND {mangas}.deleted_at IS NULL)'),
+            null,
+            false,
+        );
+    }
+
     private function renderList(bool $onlyDeleted): ResponseInterface
     {
         $perPage = $this->perPage();
-        $model   = $this->model();
+        $model   = $this->visibleModel();
 
         if ($onlyDeleted) {
             $model->onlyDeleted();

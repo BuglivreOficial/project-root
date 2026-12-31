@@ -126,6 +126,33 @@ final class AgeTest extends ApiTestCase
         $this->assertSame('2000-01-31', db_connect()->table('users')->where('username', 'novo.leitor')->get()->getRow('birth_date'));
     }
 
+    public function testAdultNamesAreHiddenWithoutAge(): void
+    {
+        $adult = $this->seedManga(['adult' => 1]);
+        $free  = $this->seedManga();
+        $trash = $this->seedManga(['deleted_at' => date('Y-m-d H:i:s')]);
+        $cases = ['categories' => 'category_id', 'types' => 'type_id', 'authors' => 'author_id'];
+
+        foreach ($cases as $resource => $key) {
+            $body = $this->decode($this->getJson('api/' . $resource));
+            $this->assertSame([$free[$key]], array_map(intval(...), array_column($body['data'], 'id')), $resource);
+            $this->assertSame(1, $body['pager']['total']);
+            $this->getJson("api/{$resource}/{$free[$key]}")->assertStatus(200);
+            $this->getJson("api/{$resource}/{$adult[$key]}")->assertStatus(404);
+            $this->getJson("api/{$resource}/{$trash[$key]}")->assertStatus(404);
+            $this->assertCount(3, $this->decode($this->getJson('api/' . $resource, null, 'admin'))['data']);
+        }
+
+        // Um mangá livre na mesma categoria faz o nome aparecer
+        $this->insert('manga_categories', ['manga_id' => $free['manga_id'], 'category_id' => $adult['category_id']]);
+        $this->assertCount(2, $this->decode($this->getJson('api/categories'))['data']);
+
+        $this->setBirthDate($this->yearsAgo(18))->assertStatus(200);
+        foreach (array_keys($cases) as $resource) {
+            $this->assertCount(3, $this->decode($this->getJson('api/' . $resource))['data']);
+        }
+    }
+
     public function testAdminMarksMangaAndDefaultIsAdult(): void
     {
         $seed = $this->seedManga();

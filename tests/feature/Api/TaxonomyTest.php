@@ -40,7 +40,7 @@ final class TaxonomyTest extends ApiTestCase
         $this->insert($resource, ['name' => 'Alpha', 'created_at' => date('Y-m-d H:i:s')]);
         $this->insert($resource, ['name' => 'Beta', 'created_at' => date('Y-m-d H:i:s')]);
 
-        $result = $this->getJson('api/' . $resource);
+        $result = $this->getJson('api/' . $resource, null, 'admin');
         $result->assertStatus(200);
 
         $body = $this->decode($result);
@@ -56,7 +56,7 @@ final class TaxonomyTest extends ApiTestCase
         $this->insert($resource, ['name' => 'Gato', 'created_at' => date('Y-m-d H:i:s')]);
         $this->insert($resource, ['name' => 'Cachorro', 'created_at' => date('Y-m-d H:i:s')]);
 
-        $body = $this->decode($this->getJson('api/' . $resource . '?search=gato'));
+        $body = $this->decode($this->getJson('api/' . $resource . '?search=gato', null, 'admin'));
         $this->assertSame(1, $body['pager']['total']);
         $this->assertSame('Gato', $body['data'][0]['name']);
     }
@@ -101,7 +101,7 @@ final class TaxonomyTest extends ApiTestCase
         $created->assertStatus(201);
         $id = $this->decode($created)['data']['id'];
 
-        $this->getJson($path . '/' . $id)->assertStatus(200);
+        $this->getJson($path . '/' . $id, null, 'admin')->assertStatus(200);
 
         $updated = $this->json('PATCH', $path . '/' . $id, ['name' => 'Ciclo editado']);
         $updated->assertStatus(200);
@@ -110,7 +110,7 @@ final class TaxonomyTest extends ApiTestCase
         $this->json('DELETE', $path . '/' . $id)->assertStatus(200);
 
         // Some da listagem normal e do show.
-        $this->getJson($path . '/' . $id)->assertStatus(404);
+        $this->getJson($path . '/' . $id, null, 'admin')->assertStatus(404);
 
         $trash = $this->getJson($path . '/trash', null, 'admin');
         $trash->assertStatus(200);
@@ -119,12 +119,12 @@ final class TaxonomyTest extends ApiTestCase
 
         // Restaura e volta a aparecer.
         $this->json('POST', $path . '/' . $id . '/restore')->assertStatus(200);
-        $this->getJson($path . '/' . $id)->assertStatus(200);
+        $this->getJson($path . '/' . $id, null, 'admin')->assertStatus(200);
 
         // Exclusão definitiva (superadmin) direto da lixeira precisa de novo soft delete.
         $this->json('DELETE', $path . '/' . $id)->assertStatus(200);
         $this->json('DELETE', $path . '/' . $id . '/force?confirm=true', [], 'superadmin')->assertStatus(200);
-        $this->getJson($path . '/' . $id)->assertStatus(404);
+        $this->getJson($path . '/' . $id, null, 'admin')->assertStatus(404);
     }
 
     /**
