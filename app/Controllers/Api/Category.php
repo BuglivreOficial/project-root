@@ -2,20 +2,19 @@
 
 namespace App\Controllers\Api;
 
-use App\Controllers\BaseController;
 use App\Models\CategoryModel;
-use CodeIgniter\API\ResponseTrait;
-use CodeIgniter\HTTP\ResponseInterface;
 
-class Category extends BaseController
+/**
+ * Recurso "categories" do catálogo. Veja TaxonomyController para as regras comuns.
+ * Aceita também o campo opcional "description".
+ */
+class Category extends TaxonomyController
 {
-    use ResponseTrait;
+    protected string $modelClass   = CategoryModel::class;
+    protected ?string $usageTable  = 'manga_categories';
+    protected ?string $usageColumn = 'category_id';
 
-    public function list(): ResponseInterface
-    {
-        $perPage = (int) ($this->request->getGet('perPage') ?? 20);
-        $perPage = max(1, min($perPage, 100));
-
-        return $this->paginate(model(CategoryModel::class)->orderBy('name', 'ASC'), $perPage);
-    }
+    protected array $extraRules = [
+        'description' => 'permit_empty|string|max_length[255]',
+    ];
 }

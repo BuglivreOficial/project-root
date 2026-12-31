@@ -24,7 +24,72 @@ $routes->group('api/profile', ['filter' => 'tokens'], static function ($routes) 
     $routes->delete('/', 'Api\Profiler::delete');
 
     // Cancelar exclusão agendada (restaurar estado da conta)
-    $routes->patch('/restore', 'Api\Profiler::cancelDelete');
+    $routes->patch('restore', 'Api\Profiler::cancelDelete');
+});
+
+//Rotas de conteúdo (catálogo de mangás)
+// Leitura: qualquer usuário autenticado. Escrita: admin/superadmin.
+// Soft delete, lixeira e restauração: admin/superadmin. Exclusão definitiva: superadmin.
+$routes->group('api', ['filter' => 'tokens'], static function ($routes) {
+    $manager = ['filter' => 'api-group:admin,superadmin'];
+    $root    = ['filter' => 'api-group:superadmin'];
+
+    // --- Tipos ---
+    $routes->get('types', 'Api\Type::list');
+    $routes->get('types/trash', 'Api\Type::trash', $manager);
+    $routes->get('types/(:num)', 'Api\Type::show/$1');
+    $routes->post('types', 'Api\Type::create', $manager);
+    $routes->patch('types/(:num)', 'Api\Type::update/$1', $manager);
+    $routes->delete('types/(:num)', 'Api\Type::delete/$1', $manager);
+    $routes->post('types/(:num)/restore', 'Api\Type::restore/$1', $manager);
+    $routes->delete('types/(:num)/force', 'Api\Type::forceDelete/$1', $root);
+
+    // --- Autores ---
+    $routes->get('authors', 'Api\Author::list');
+    $routes->get('authors/trash', 'Api\Author::trash', $manager);
+    $routes->get('authors/(:num)', 'Api\Author::show/$1');
+    $routes->post('authors', 'Api\Author::create', $manager);
+    $routes->patch('authors/(:num)', 'Api\Author::update/$1', $manager);
+    $routes->delete('authors/(:num)', 'Api\Author::delete/$1', $manager);
+    $routes->post('authors/(:num)/restore', 'Api\Author::restore/$1', $manager);
+    $routes->delete('authors/(:num)/force', 'Api\Author::forceDelete/$1', $root);
+
+    // --- Categorias ---
+    $routes->get('categories', 'Api\Category::list');
+    $routes->get('categories/trash', 'Api\Category::trash', $manager);
+    $routes->get('categories/(:num)', 'Api\Category::show/$1');
+    $routes->post('categories', 'Api\Category::create', $manager);
+    $routes->patch('categories/(:num)', 'Api\Category::update/$1', $manager);
+    $routes->delete('categories/(:num)', 'Api\Category::delete/$1', $manager);
+    $routes->post('categories/(:num)/restore', 'Api\Category::restore/$1', $manager);
+    $routes->delete('categories/(:num)/force', 'Api\Category::forceDelete/$1', $root);
+
+    // --- Mangás ---
+    $routes->get('mangas', 'Api\Manga::list');
+    $routes->get('mangas/trash', 'Api\Manga::trash', $manager);
+    $routes->get('mangas/(:num)', 'Api\Manga::show/$1');
+    $routes->post('mangas', 'Api\Manga::create', $manager);
+    $routes->patch('mangas/(:num)', 'Api\Manga::update/$1', $manager);
+    $routes->delete('mangas/(:num)', 'Api\Manga::delete/$1', $manager);
+    $routes->post('mangas/(:num)/restore', 'Api\Manga::restore/$1', $manager);
+    $routes->delete('mangas/(:num)/force', 'Api\Manga::forceDelete/$1', $root);
+
+    // --- Capítulos ---
+    $routes->get('mangas/(:num)/chapters', 'Api\Chapter::list/$1');
+    $routes->get('mangas/(:num)/chapters/trash', 'Api\Chapter::trash/$1', $manager);
+    $routes->post('mangas/(:num)/chapters', 'Api\Chapter::create/$1', $manager);
+
+    $routes->get('chapters/(:num)', 'Api\Chapter::show/$1');
+    $routes->patch('chapters/(:num)', 'Api\Chapter::update/$1', $manager);
+    $routes->delete('chapters/(:num)', 'Api\Chapter::delete/$1', $manager);
+    $routes->post('chapters/(:num)/restore', 'Api\Chapter::restore/$1', $manager);
+    $routes->delete('chapters/(:num)/force', 'Api\Chapter::forceDelete/$1', $root);
+
+    // --- Páginas ---
+    $routes->post('chapters/(:num)/pages', 'Api\Page::create/$1', $manager);
+    $routes->post('chapters/(:num)/pages/cbz', 'Api\Page::uploadCbz/$1', $manager);
+    $routes->put('chapters/(:num)/pages/order', 'Api\Page::reorder/$1', $manager);
+    $routes->delete('pages/(:num)', 'Api\Page::delete/$1', $manager);
 });
 
 
@@ -48,9 +113,11 @@ $routes->group('api/admin/users', ['filter' => 'api-group:admin,superadmin'], st
 
 
 
-$routes->group('api/admin/categories', ['namespace' => 'App\Controllers\Admin', 'filter' => ['tokens', 'api-group:superadmin,admin']], static function ($routes) {
+$routes->group('api/admin/categories', ['namespace' => 'App\Controllers\Admin', 'filter' => ['tokens', 'api-group:superadmin']], static function ($routes) {
     $routes->get('/', 'Category::list');
     $routes->post('/', 'Category::create');
     $routes->patch('(:num)', 'Category::alter/$1');
-    $routes->delete('(:num)', 'Category::delete/$1');
+    $routes->patch('(:num)/restore', 'Category::restore/$1');    // Restaurar da lixeira
+    $routes->delete('(:num)', 'Category::delete/$1');            // Soft delete (lixeira)
+    $routes->delete('(:num)/force', 'Category::forceDelete/$1'); // Exclusão definitiva
 });
