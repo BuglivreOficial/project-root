@@ -21,6 +21,7 @@ final class TaxonomyTest extends ApiTestCase
             'types'      => ['types'],
             'authors'    => ['authors'],
             'categories' => ['categories'],
+            'collections' => ['collections'],
         ];
     }
 

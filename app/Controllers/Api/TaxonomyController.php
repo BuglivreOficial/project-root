@@ -59,7 +59,7 @@ abstract class TaxonomyController extends ApiController
             return $this->failNotFound('Registro não encontrado.');
         }
 
-        return $this->respond(['data' => $row]);
+        return $this->respond(['data' => $this->detail($row)]);
     }
 
     // -----------------------------------------------------------------
@@ -104,7 +104,7 @@ abstract class TaxonomyController extends ApiController
             return $this->failServerError('Não foi possível criar o registro.');
         }
 
-        return $this->respondCreated(['data' => $this->model()->find($id)]);
+        return $this->respondCreated(['data' => $this->detail($this->model()->find($id))]);
     }
 
     public function update(int $id): ResponseInterface
@@ -157,7 +157,7 @@ abstract class TaxonomyController extends ApiController
             return $this->failServerError('Não foi possível atualizar o registro.');
         }
 
-        return $this->respond(['data' => $this->model()->find($id)]);
+        return $this->respond(['data' => $this->detail($this->model()->find($id))]);
     }
 
     public function delete(int $id): ResponseInterface
@@ -198,7 +198,7 @@ abstract class TaxonomyController extends ApiController
 
         $model->protect(false)->update($id, ['deleted_at' => null, 'purge_at' => null]);
 
-        return $this->respond(['data' => $this->model()->find($id)]);
+        return $this->respond(['data' => $this->detail($this->model()->find($id))]);
     }
 
     public function forceDelete(int $id): ResponseInterface
@@ -237,7 +237,7 @@ abstract class TaxonomyController extends ApiController
      * Para quem não pode ver 18+, só os nomes usados em algum mangá livre: o nome de uma
      * categoria adulta também é conteúdo adulto. Os que ainda não têm mangá também ficam de fora.
      */
-    private function visibleModel(): Model
+    protected function visibleModel(): Model
     {
         $adult = $this->canViewAdult();
         $model = $this->model();
@@ -255,6 +255,24 @@ abstract class TaxonomyController extends ApiController
             null,
             false,
         );
+    }
+
+    /**
+     * Ponto de extensão: acrescenta dados às linhas de uma listagem.
+     *
+     * @param list<array<string, mixed>> $rows
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function decorate(array $rows): array
+    {
+        return $rows;
+    }
+
+    /** Ponto de extensão: dados de um registro sozinho. */
+    protected function detail(array $row): array
+    {
+        return $row;
     }
 
     private function renderList(bool $onlyDeleted): ResponseInterface
@@ -281,7 +299,7 @@ abstract class TaxonomyController extends ApiController
         $data = $model->paginate($perPage);
 
         return $this->respond([
-            'data'  => $data,
+            'data'  => $this->decorate($data),
             'pager' => $this->pagerInfo($model, $perPage),
         ]);
     }

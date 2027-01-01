@@ -61,6 +61,7 @@ class Chapter extends ApiController
         $data['pages']          = $this->pages($id);
         $data['previous_id']    = $this->neighbor($row, '<', 'DESC');
         $data['next_id']        = $this->neighbor($row, '>', 'ASC');
+        $data['next_part']      = $data['next_id'] === null ? $this->nextPart((int) $row['manga_id']) : null;
         $data['comments_count'] = (new CommentModel())->where('chapter_id', $id)->countAllResults();
         $data['page']           = (int) ($this->readPages([$id])[$id] ?? 1);
 
@@ -307,6 +308,29 @@ class Chapter extends ApiController
             'deleted_at' => $row['deleted_at'] ?? null,
             'purge_at'   => $row['purge_at'] ?? null,
         ];
+    }
+
+    /**
+     * Continuação do mangá na coleção, para seguir lendo depois do último capítulo.
+     *
+     * @return array{manga_id: int, primary_name: ?string, chapter_id: int}|null
+     */
+    private function nextPart(int $mangaId): ?array
+    {
+        foreach ($this->collectionsOf($mangaId) as $collection) {
+            $index = array_search($mangaId, array_column($collection['mangas'], 'id'), true);
+            $next  = $index === false ? null : $collection['mangas'][$index + 1] ?? null;
+
+            if (isset($next['first_chapter_id'])) {
+                return [
+                    'manga_id'     => $next['id'],
+                    'primary_name' => $next['primary_name'],
+                    'chapter_id'   => $next['first_chapter_id'],
+                ];
+            }
+        }
+
+        return null;
     }
 
     /**

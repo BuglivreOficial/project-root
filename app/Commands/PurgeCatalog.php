@@ -37,7 +37,7 @@ class PurgeCatalog extends BaseCommand
         $taxonomy  = $this->purgeTaxonomies($now);
 
         CLI::write(sprintf(
-            'Mangás: %d, capítulos: %d, tipos/autores/categorias: %d.',
+            'Mangás: %d, capítulos: %d, tipos/autores/categorias/coleções: %d.',
             $mangas,
             $chapters,
             $taxonomy,
@@ -118,13 +118,17 @@ class PurgeCatalog extends BaseCommand
     }
 
     /**
-     * Remove tipos, autores e categorias vencidos que já não estão em uso.
+     * Remove coleções vencidas e os tipos, autores e categorias vencidos que já não estão em uso.
      * Referências em uso permanecem (a FK impede a remoção e o item é mantido).
      */
     private function purgeTaxonomies(string $now): int
     {
         $db   = db_connect();
         $done = 0;
+
+        // Excluir a coleção só desfaz a ligação (a FK apaga os vínculos); os mangás ficam
+        $db->table('collections')->where('deleted_at IS NOT NULL')->where('purge_at <=', $now)->delete();
+        $done += $db->affectedRows();
 
         $targets = [
             ['types', 'mangas', 'type_id'],

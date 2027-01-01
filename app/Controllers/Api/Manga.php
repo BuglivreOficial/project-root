@@ -66,6 +66,7 @@ class Manga extends ApiController
         $data['chapters_count']  = (new ChapterModel())->where('manga_id', $id)->countAllResults();
         $data['comments_count']  = (new CommentModel())->where('manga_id', $id)->where('chapter_id', null)->countAllResults();
         $data['last_read']       = $this->lastRead($id);
+        $data['collections']     = $this->collectionsOf($id);
 
         $first                    = (new ChapterModel())->where('manga_id', $id)->orderBy('number', 'ASC')->first();
         $data['first_chapter_id'] = $first === null ? null : (int) $first['id'];
@@ -434,7 +435,12 @@ class Manga extends ApiController
     {
         $db = db_connect();
 
-        $rows = $db->table('manga_names')->select('manga_id')->like('name', $search)->get()->getResultArray();
+        $rows = array_merge(
+            $db->table('manga_names')->select('manga_id')->like('name', $search)->get()->getResultArray(),
+            $db->table('collection_mangas cm')->select('cm.manga_id')
+                ->join('collections c', 'c.id = cm.collection_id AND c.deleted_at IS NULL')
+                ->like('c.name', $search)->get()->getResultArray(),
+        );
 
         return array_values(array_unique(array_map(static fn ($r) => (int) $r['manga_id'], $rows)));
     }

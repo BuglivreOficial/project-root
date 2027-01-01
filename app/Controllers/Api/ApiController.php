@@ -38,6 +38,72 @@ abstract class ApiController extends BaseController
         return AgeGate::canViewAdult(auth()->user());
     }
 
+    protected function isManager(): bool
+    {
+        return AgeGate::isManager(auth()->user());
+    }
+
+    /**
+     * Mangás de cada coleção, em ordem de leitura e só os que o usuário pode ver.
+     *
+     * @param list<int|string> $collectionIds
+     *
+     * @return array<int, list<array<string, mixed>>>
+     */
+    protected function collectionParts(array $collectionIds): array
+    {
+        if ($collectionIds === []) {
+            return [];
+        }
+
+        $rows = db_connect()->query(
+            $this->sql('SELECT cm.collection_id, m.id, m.cover, m.adult, n.name,'
+                . ' (SELECT c.id FROM {chapters} c WHERE c.manga_id = m.id AND c.deleted_at IS NULL ORDER BY c.number LIMIT 1) AS first_chapter_id'
+                . ' FROM {collection_mangas} cm JOIN {mangas} m ON m.id = cm.manga_id AND m.deleted_at IS NULL'
+                . ' LEFT JOIN {manga_names} n ON n.manga_id = m.id AND n.is_primary = 1'
+                . ' WHERE cm.collection_id IN ?' . ($this->canViewAdult() ? '' : ' AND m.adult = 0')
+                . ' ORDER BY cm.collection_id, cm.position, m.id'),
+            [$collectionIds],
+        )->getResultArray();
+
+        $parts = [];
+        foreach ($rows as $row) {
+            $id                = (int) $row['collection_id'];
+            [$cover, $coverUrl] = $this->mediaFields($row['cover']);
+
+            $parts[$id][] = [
+                'id'               => (int) $row['id'],
+                'primary_name'     => $row['name'],
+                'cover'            => $cover,
+                'cover_url'        => $coverUrl,
+                'adult'            => (bool) $row['adult'],
+                'position'         => count($parts[$id] ?? []) + 1,
+                'first_chapter_id' => $row['first_chapter_id'] === null ? null : (int) $row['first_chapter_id'],
+            ];
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Coleções de um mangá, da mais antiga para a mais nova, com todas as partes visíveis.
+     *
+     * @return list<array{id: int, name: string, mangas: list<array<string, mixed>>}>
+     */
+    protected function collectionsOf(int $mangaId): array
+    {
+        $rows = db_connect()->table('collection_mangas cm')->select('c.id, c.name')
+            ->join('collections c', 'c.id = cm.collection_id AND c.deleted_at IS NULL')
+            ->where('cm.manga_id', $mangaId)->orderBy('c.id')->get()->getResultArray();
+        $parts = $this->collectionParts(array_column($rows, 'id'));
+
+        return array_map(static fn (array $row): array => [
+            'id'     => (int) $row['id'],
+            'name'   => $row['name'],
+            'mangas' => $parts[(int) $row['id']] ?? [],
+        ], $rows);
+    }
+
     /**
      * Mangá que o usuário pode ver. O 18+ responde como se não existisse para quem não tem idade.
      */

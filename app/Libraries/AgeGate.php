@@ -24,7 +24,12 @@ class AgeGate
             return false;
         }
 
-        return $user->inGroup(...self::MANAGERS) || self::isAdult($user->birth_date);
+        return self::isManager($user) || self::isAdult($user->birth_date);
+    }
+
+    public static function isManager(?User $user): bool
+    {
+        return $user !== null && $user->inGroup(...self::MANAGERS);
     }
 
     public static function isAdult(?string $birthDate): bool

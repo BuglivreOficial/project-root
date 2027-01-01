@@ -67,6 +67,19 @@ $routes->group('api', ['filter' => 'tokens'], static function ($routes) {
     $routes->post('categories/(:num)/restore', 'Api\Category::restore/$1', $manager);
     $routes->delete('categories/(:num)/force', 'Api\Category::forceDelete/$1', $root);
 
+    // --- Coleções (mangás ligados em ordem de leitura) ---
+    $routes->get('collections', 'Api\Collection::list');
+    $routes->get('collections/trash', 'Api\Collection::trash', $manager);
+    $routes->get('collections/(:num)', 'Api\Collection::show/$1');
+    $routes->post('collections', 'Api\Collection::create', $manager);
+    $routes->patch('collections/(:num)', 'Api\Collection::update/$1', $manager);
+    $routes->post('collections/(:num)/mangas', 'Api\Collection::addManga/$1', $manager);
+    $routes->put('collections/(:num)/mangas', 'Api\Collection::setMangas/$1', $manager);
+    $routes->delete('collections/(:num)/mangas/(:num)', 'Api\Collection::removeManga/$1/$2', $manager);
+    $routes->delete('collections/(:num)', 'Api\Collection::delete/$1', $manager);
+    $routes->post('collections/(:num)/restore', 'Api\Collection::restore/$1', $manager);
+    $routes->delete('collections/(:num)/force', 'Api\Collection::forceDelete/$1', $root);
+
     // --- Mangás ---
     $routes->get('mangas', 'Api\Manga::list');
     $routes->get('mangas/trash', 'Api\Manga::trash', $manager);
