@@ -183,6 +183,31 @@ final class MangasTest extends ApiTestCase
         $this->assertSame('Nova sinopse.', $data['synopsis']);
     }
 
+    public function testOneshotIsSavedEditedAndFiltered(): void
+    {
+        $created = $this->json('POST', 'api/mangas', $this->validBody(['is_oneshot' => true]));
+        $created->assertStatus(201);
+        $oneshot = $this->decode($created)['data'];
+        $this->assertTrue($oneshot['is_oneshot']);
+
+        $other = $this->decode($this->json('POST', 'api/mangas', $this->validBody()))['data'];
+        $this->assertFalse($other['is_oneshot']);
+
+        foreach (['1' => $oneshot['id'], '0' => $other['id']] as $value => $id) {
+            $rows = $this->decode($this->getJson('api/mangas', ['is_oneshot' => (string) $value], 'admin'))['data'];
+            $this->assertSame([$id], array_column($rows, 'id'));
+            $this->assertSame((bool) $value, $rows[0]['is_oneshot']);
+        }
+        $this->getJson('api/mangas', ['is_oneshot' => 'talvez'], 'admin')->assertStatus(422);
+
+        // Editar outro campo não muda a marcação; o formulário multipart envia "0"
+        $path = 'api/mangas/' . $oneshot['id'];
+        $this->assertTrue($this->decode($this->json('PATCH', $path, ['status' => 'completo']))['data']['is_oneshot']);
+        $this->assertFalse($this->decode($this->json('PATCH', $path, ['is_oneshot' => '0']))['data']['is_oneshot']);
+        $this->assertFalse($this->decode($this->getJson($path, null, 'admin'))['data']['is_oneshot']);
+        $this->json('PATCH', $path, ['is_oneshot' => 'talvez'])->assertStatus(422);
+    }
+
     public function testUpdateWithoutFieldsFails(): void
     {
         $seed = $this->seedManga();

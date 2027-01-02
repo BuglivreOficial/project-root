@@ -39,6 +39,7 @@ capa como arquivo).
 | `synopsis` | não | texto até 5.000 caracteres |
 | `status` | não | `em_andamento` (padrão), `completo`, `cancelado`, `hiato` |
 | `adult` | não | `true` (18+, padrão) ou `false` (livre). Veja [conteudo-adulto.md](conteudo-adulto.md) |
+| `is_oneshot` | não | `true` (mangá de capítulo único) ou `false` (padrão). É só uma marcação: não impede cadastrar outros capítulos |
 | `author_id` | sim | id de um autor existente |
 | `type_id` | sim | id de um tipo existente |
 | `category_ids` | sim | lista com ≥ 1 id de categoria existente, sem repetição |
@@ -91,6 +92,8 @@ curl -X POST "http://<host>:8080/api/mangas" \
     "cover_url": null,
     "synopsis": "Saitama é um herói por hobby.",
     "status": "em_andamento",
+    "adult": false,
+    "is_oneshot": false,
     "author_id": 1,
     "author": "ONE",
     "type_id": 1,
@@ -122,6 +125,7 @@ de maior número). O detalhe traz ainda `comments_count`, `first_chapter_id` e
 | `search` | Busca em **todos** os nomes do mangá |
 | `status` | `em_andamento`, `completo`, `cancelado` ou `hiato` (valor inválido → `422`) |
 | `adult` | `1` (só 18+) ou `0` (só livres). Quem não pode ver 18+ nunca os recebe |
+| `is_oneshot` | `1` (só capítulo único) ou `0` (só os demais); outro valor → `422` |
 | `author_id` | Filtra por autor |
 | `type_id` | Filtra por tipo |
 | `category_ids` | Um id (`5`) ou vários separados por vírgula (`1,2`) |

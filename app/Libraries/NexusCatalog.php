@@ -10,11 +10,12 @@ use Config\Nexus;
 /**
  * Cliente da Catálogo API do nexustoons (https://nexustoons.com/dev/docs/catalogo).
  *
- * Nunca pede obras +18: sem o parâmetro "adulto", a Nexus as deixa de fora.
+ * Sem o parâmetro "adulto", a Nexus deixa as obras 18+ de fora.
  */
 class NexusCatalog
 {
     private const SEARCH_LIMIT = 20;
+    private const WITH_ADULT   = ['adulto' => 'incluir'];
 
     /** Muitas chaves erradas seguidas bloqueiam o IP na Nexus; depois de um 401, espera antes de insistir. */
     private const BAD_KEY_WAIT = 300;
@@ -24,17 +25,17 @@ class NexusCatalog
     }
 
     /** @return list<array<string, mixed>> */
-    public function search(string $term): array
+    public function search(string $term, bool $adult = false): array
     {
-        $body = $this->get('/obras', ['busca' => $term, 'por_pagina' => self::SEARCH_LIMIT]);
+        $body = $this->get('/obras', ['busca' => $term, 'por_pagina' => self::SEARCH_LIMIT] + ($adult ? self::WITH_ADULT : []));
 
         return array_map($this->summary(...), array_values(array_filter($body['obras'] ?? [], 'is_array')));
     }
 
     /** @return array<string, mixed> */
-    public function find(int $id): array
+    public function find(int $id, bool $adult = false): array
     {
-        $body = $this->get('/obras/' . $id);
+        $body = $this->get('/obras/' . $id, $adult ? self::WITH_ADULT : []);
 
         if (! is_array($body['obra'] ?? null)) {
             throw new NexusException('A Nexus respondeu em um formato inesperado.', 502);
@@ -71,6 +72,7 @@ class NexusCatalog
             'name'            => $work['titulo'] ?? null,
             'type'            => $work['tipo'] ?? null,
             'status'          => $work['status'] ?? null,
+            'adult'           => (bool) ($work['adulto'] ?? false),
             'cover_url'       => $work['capa'] ?? null,
             'author'          => $work['autor'] ?? null,
             'year'            => $work['ano'] ?? null,

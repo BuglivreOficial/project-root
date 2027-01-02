@@ -367,6 +367,15 @@ class Manga extends ApiController
             $model->where('adult', (int) $adult);
         }
 
+        $oneshot = $this->request->getGet('is_oneshot');
+        if ($oneshot !== null && $oneshot !== '') {
+            $oneshot = $this->boolean($oneshot);
+            if ($oneshot === null) {
+                return $this->failValidationErrors(['is_oneshot' => 'Use 1 (só capítulo único) ou 0 (só os demais).']);
+            }
+            $model->where('is_oneshot', (int) $oneshot);
+        }
+
         $status = $this->request->getGet('status');
         if (is_string($status) && $status !== '') {
             if (! in_array($status, self::STATUSES, true)) {
@@ -604,6 +613,7 @@ class Manga extends ApiController
                 'synopsis'     => $row['synopsis'],
                 'status'       => $row['status'],
                 'adult'        => (bool) $row['adult'],
+                'is_oneshot'   => (bool) $row['is_oneshot'],
                 'author_id'    => (int) $row['author_id'],
                 'author'       => $authors[(int) $row['author_id']] ?? null,
                 'type_id'      => (int) $row['type_id'],
@@ -680,7 +690,7 @@ class Manga extends ApiController
     // -----------------------------------------------------------------
 
     /**
-     * Valida author_id, type_id, status, adult e synopsis.
+     * Valida author_id, type_id, status, adult, is_oneshot e synopsis.
      *
      * @return array<string, mixed>|ResponseInterface
      */
@@ -710,6 +720,15 @@ class Manga extends ApiController
         } elseif ($required) {
             // Sem a marcação, fica 18+: o erro mais seguro é esconder demais
             $data['adult'] = 1;
+        }
+
+        if (array_key_exists('is_oneshot', $body)) {
+            $oneshot = $this->boolean($body['is_oneshot']);
+            if ($oneshot === null) {
+                $errors['is_oneshot'] = 'Informe true (capítulo único) ou false.';
+            } else {
+                $data['is_oneshot'] = (int) $oneshot;
+            }
         }
 
         if (array_key_exists('synopsis', $body)) {
@@ -750,16 +769,6 @@ class Manga extends ApiController
         }
 
         return $errors === [] ? $data : $this->failValidationErrors($errors);
-    }
-
-    /** Aceita true/false do JSON e 1/0 de formulário ou da URL; null quando não é nenhum deles. */
-    private function boolean(mixed $value): ?bool
-    {
-        return match ($value) {
-            true, 1, '1', 'true'    => true,
-            false, 0, '0', 'false' => false,
-            default                 => null,
-        };
     }
 
     /**

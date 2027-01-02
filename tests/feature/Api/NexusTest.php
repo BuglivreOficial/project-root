@@ -47,7 +47,7 @@ final class NexusTest extends ApiTestCase
     }
 
     /** @param array<string, mixed> $body */
-    private function nexus(int $status, array $body = [], array $headers = [], int $calls = 1): void
+    private function nexus(int $status, array $body = [], array $headers = [], int $calls = 1, ?string $adult = null): void
     {
         $response = (new Response(config(App::class)))->setStatusCode($status)->setBody(json_encode($body));
         foreach ($headers as $name => $value) {
@@ -56,11 +56,11 @@ final class NexusTest extends ApiTestCase
 
         $client = $this->createMock(CURLRequest::class);
         $client->expects($this->exactly($calls))->method('request')
-            ->willReturnCallback(function (string $method, string $url, array $options) use ($response): Response {
+            ->willReturnCallback(function (string $method, string $url, array $options) use ($response, $adult): Response {
                 $this->assertSame('GET', $method);
                 $this->assertStringStartsWith('https://nexustoons.com/api/v1/catalogo/obras', $url);
                 $this->assertSame(['id', 'segredo', 'basic'], $options['auth']);
-                $this->assertArrayNotHasKey('adulto', $options['query']);
+                $this->assertSame($adult, $options['query']['adulto'] ?? null);
 
                 return $response;
             });
@@ -146,6 +146,24 @@ final class NexusTest extends ApiTestCase
 
         $this->nexus(404, ['error' => 'nao_encontrada']);
         $this->getJson('api/admin/nexus/mangas/1', null, 'admin')->assertStatus(404);
+    }
+
+    public function testAdultWorksOnlyWhenAsked(): void
+    {
+        $work = ['adulto' => true] + self::WORK;
+
+        $this->nexus(200, ['obras' => [$work]], [], 1, 'incluir');
+        $rows = $this->decode($this->getJson('api/admin/nexus/mangas', ['search' => 'Obra', 'adult' => '1'], 'admin'))['data'];
+        $this->assertTrue($rows[0]['adult']);
+
+        $this->nexus(200, ['obra' => $work], [], 1, 'incluir');
+        $this->getJson('api/admin/nexus/mangas/893', ['adult' => '1'], 'admin')->assertStatus(200);
+
+        $this->nexus(200, ['obras' => [self::WORK]]);
+        $this->getJson('api/admin/nexus/mangas', ['search' => 'Obra', 'adult' => '0'], 'admin')->assertStatus(200);
+
+        $this->nexus(200, [], [], 0);
+        $this->getJson('api/admin/nexus/mangas/893', ['adult' => 'talvez'], 'admin')->assertStatus(422);
     }
 
     public function testNetworkFailure(): void

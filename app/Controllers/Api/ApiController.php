@@ -104,6 +104,16 @@ abstract class ApiController extends BaseController
         ], $rows);
     }
 
+    /** Aceita true/false do JSON e 1/0 de formulário ou da URL; null quando não é nenhum deles. */
+    protected function boolean(mixed $value): ?bool
+    {
+        return match ($value) {
+            true, 1, '1', 'true'    => true,
+            false, 0, '0', 'false' => false,
+            default                 => null,
+        };
+    }
+
     /**
      * Mangá que o usuário pode ver. O 18+ responde como se não existisse para quem não tem idade.
      */
