@@ -80,7 +80,7 @@ class PurgeCatalog extends BaseCommand
                 continue;
             }
 
-            $this->deleteFiles(array_merge([$manga['cover']], $files));
+            $this->storage->deleteMany([$manga['cover'], ...$files]);
             $purged++;
         }
 
@@ -110,7 +110,7 @@ class PurgeCatalog extends BaseCommand
                 continue;
             }
 
-            $this->deleteFiles($files);
+            $this->storage->deleteMany($files);
             $purged++;
         }
 
@@ -157,17 +157,5 @@ class PurgeCatalog extends BaseCommand
         }
 
         return $done;
-    }
-
-    /**
-     * @param list<string|null> $paths
-     */
-    private function deleteFiles(array $paths): void
-    {
-        foreach ($paths as $path) {
-            if (is_string($path) && $path !== '' && ! str_starts_with($path, 'http')) {
-                $this->storage->delete($path);
-            }
-        }
     }
 }
