@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Api;
 
 use App\Libraries\MediaStorage;
+use App\Libraries\StorageException;
 use App\Models\AuthorModel;
 use App\Models\CategoryModel;
 use App\Models\ChapterModel;
@@ -238,7 +239,7 @@ class Manga extends ApiController
             return $this->writeError($e, 'Não foi possível atualizar o mangá.');
         }
 
-        // Remove a capa antiga apenas quando ela era um arquivo local e foi trocada.
+        // Remove a capa antiga apenas quando ela era um arquivo nosso e foi trocada.
         if ($cover !== [] && is_string($oldCover) && $oldCover !== '' && ! str_starts_with($oldCover, 'http')) {
             $this->storage()->delete($oldCover);
         }
@@ -331,12 +332,8 @@ class Manga extends ApiController
             return $this->writeError($e, 'Não foi possível excluir o mangá definitivamente.');
         }
 
-        // Só apaga arquivos locais; URLs https não têm arquivo no servidor.
-        foreach (array_merge([$row['cover']], $files) as $path) {
-            if (is_string($path) && $path !== '' && ! str_starts_with($path, 'http')) {
-                $this->storage()->delete($path);
-            }
-        }
+        // URLs https não têm arquivo nosso e são ignoradas.
+        $this->storage()->deleteMany([$row['cover'], ...$files]);
 
         return $this->respondDeleted(['id' => $id]);
     }
@@ -899,6 +896,8 @@ class Manga extends ApiController
 
         try {
             return ['value' => $this->storage()->storeImage($file, 'mangas'), 'uploaded' => true];
+        } catch (StorageException) {
+            return $this->failServerError('Não foi possível guardar a capa. Tente novamente.');
         } catch (RuntimeException) {
             return $this->failValidationErrors(['cover' => 'Arquivo de capa inválido. Use JPG, PNG ou WEBP de até 10 MB.']);
         }

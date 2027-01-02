@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Api;
 
 use App\Libraries\MediaStorage;
+use App\Libraries\StorageException;
 use App\Models\ChapterModel;
 use App\Models\PageModel;
 use CodeIgniter\Database\Exceptions\DatabaseException;
@@ -21,6 +22,7 @@ use ZipArchive;
 class Page extends ApiController
 {
     private const MAX_URL       = 500;
+    private const STORE_BATCH   = 16;
     private const IMAGE_EXT     = ['jpg', 'jpeg', 'png', 'webp'];
     private const IGNORED_FILES = ['comicinfo.xml'];
 
@@ -57,16 +59,18 @@ class Page extends ApiController
         $entries   = [];
 
         try {
+            $valid = [];
+
             foreach ($files as $file) {
-                $relative  = $this->storage()->storeImage($file, $directory);
-                $stored[]  = $relative;
-                $entries[] = $relative;
-            }
-        } catch (RuntimeException) {
-            foreach ($stored as $path) {
-                $this->storage()->delete($path);
+                $mime = $this->storage()->detectImage($file) ?? throw new RuntimeException('Imagem inválida.');
+
+                $valid[] = ['path' => $file->getTempName(), 'mime' => $mime];
             }
 
+            $stored = $entries = $this->storage()->storeFiles($valid, $directory);
+        } catch (StorageException) {
+            return $this->storageError();
+        } catch (RuntimeException) {
             return $this->failValidationErrors(['pages' => 'Cada arquivo deve ser JPG, PNG ou WEBP de até 10 MB.']);
         }
 
@@ -84,9 +88,7 @@ class Page extends ApiController
         } catch (DatabaseException $e) {
             $db->transRollback();
 
-            foreach ($stored as $path) {
-                $this->storage()->delete($path);
-            }
+            $this->storage()->deleteMany($stored);
 
             return $this->writeError($e, 'Não foi possível salvar as páginas.');
         }
@@ -193,7 +195,7 @@ class Page extends ApiController
 
         $directory = $this->directory((int) $chapter['manga_id'], $chapterId);
         $stored    = [];
-        $entries   = [];
+        $batch     = [];
 
         try {
             foreach ($candidates as $candidate) {
@@ -219,16 +221,33 @@ class Page extends ApiController
                     throw new RuntimeException('Imagem inválida.');
                 }
 
-                $relative  = $this->storage()->storeFile($tmp, $directory, $mime);
-                $stored[]  = $relative;
-                $entries[] = $relative;
-            }
-        } catch (RuntimeException) {
-            foreach ($stored as $path) {
-                $this->storage()->delete($path);
+                $batch[] = ['path' => $tmp, 'mime' => $mime];
+
+                // Em lotes, para não extrair o CBZ inteiro no disco de uma vez.
+                if (count($batch) === self::STORE_BATCH) {
+                    $ready  = $batch;
+                    $batch  = [];
+                    $stored = [...$stored, ...$this->storage()->storeFiles($ready, $directory)];
+                }
             }
 
+            if ($batch !== []) {
+                $ready  = $batch;
+                $batch  = [];
+                $stored = [...$stored, ...$this->storage()->storeFiles($ready, $directory)];
+            }
+        } catch (RuntimeException $e) {
+            foreach ($batch as $file) {
+                @unlink($file['path']);
+            }
+
+            $this->storage()->deleteMany($stored);
+
             $zip->close();
+
+            if ($e instanceof StorageException) {
+                return $this->storageError();
+            }
 
             return $this->failValidationErrors(['file' => 'O CBZ contém uma imagem inválida (use JPG, PNG ou WEBP de até 10 MB).']);
         }
@@ -245,23 +264,17 @@ class Page extends ApiController
                 $db->table('pages')->where('chapter_id', $chapterId)->delete();
             }
 
-            $db->table('pages')->insertBatch($this->rows($chapterId, $entries, 1));
+            $db->table('pages')->insertBatch($this->rows($chapterId, $stored, 1));
             $db->transCommit();
         } catch (DatabaseException $e) {
             $db->transRollback();
 
-            foreach ($stored as $path) {
-                $this->storage()->delete($path);
-            }
+            $this->storage()->deleteMany($stored);
 
             return $this->writeError($e, 'Não foi possível salvar as páginas.');
         }
 
-        foreach ($oldFiles as $path) {
-            if (is_string($path) && $path !== '' && ! str_starts_with($path, 'http')) {
-                $this->storage()->delete($path);
-            }
-        }
+        $this->storage()->deleteMany($oldFiles);
 
         return $this->respondCreated(['data' => $this->pagesOf($chapterId)]);
     }
@@ -346,9 +359,7 @@ class Page extends ApiController
             return $this->failServerError('Não foi possível excluir a página.');
         }
 
-        if (is_string($row['image']) && $row['image'] !== '' && ! str_starts_with($row['image'], 'http')) {
-            $this->storage()->delete($row['image']);
-        }
+        $this->storage()->delete($row['image']);
 
         return $this->respondDeleted(['id' => $id]);
     }
@@ -512,6 +523,11 @@ class Page extends ApiController
         log_message('error', $e->getMessage());
 
         return $this->failServerError($message);
+    }
+
+    private function storageError(): ResponseInterface
+    {
+        return $this->failServerError('Não foi possível guardar as imagens. Tente novamente.');
     }
 
     private function storage(): MediaStorage

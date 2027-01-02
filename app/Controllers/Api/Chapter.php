@@ -219,11 +219,7 @@ class Chapter extends ApiController
             return $this->writeError($e, 'Não foi possível excluir o capítulo definitivamente.');
         }
 
-        foreach ($files as $path) {
-            if (is_string($path) && $path !== '' && ! str_starts_with($path, 'http')) {
-                $this->storage()->delete($path);
-            }
-        }
+        $this->storage()->deleteMany($files);
 
         return $this->respondDeleted(['id' => $id]);
     }
