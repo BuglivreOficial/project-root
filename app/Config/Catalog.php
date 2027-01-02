@@ -23,7 +23,15 @@ class Catalog extends BaseConfig
     public int $imageMaxSize = 10 * 1024 * 1024; // 10 MB
 
     /** @var list<string> */
-    public array $imageMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    public array $imageMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+
+    /**
+     * O Android só abre AVIF a partir do 12, por isso o servidor o converte em WEBP.
+     * O GD do Ubuntu não lê AVIF: a leitura é do avifdec (pacote libavif-bin).
+     */
+    public string $avifDecoder  = '/usr/bin/avifdec';
+    public int $avifMaxPixels   = 50_000_000;
+    public int $avifWebpQuality = 80;
 
     /** CBZ: limites de arquivo, páginas e total extraído. */
     public int $cbzMaxSize          = 200 * 1024 * 1024; // 200 MB

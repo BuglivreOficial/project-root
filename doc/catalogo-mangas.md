@@ -34,7 +34,7 @@ capa como arquivo).
 | --- | --- | --- |
 | `names` | sim | lista com ≥ 1 nome; o primeiro é o principal; sem repetições; cada nome até 200 caracteres; único no catálogo (inclusive na lixeira) |
 | `cover` **ou** `cover_url` | sim | exatamente um dos dois |
-| `cover` | — | arquivo JPG/PNG/WEBP até 10 MB (multipart). O tipo é conferido pelo conteúdo real |
+| `cover` | — | arquivo JPG/PNG/WEBP/AVIF até 10 MB (multipart). O tipo é conferido pelo conteúdo real |
 | `cover_url` | — | URL `https://` (até 500 caracteres). Não é baixada, apenas guardada |
 | `synopsis` | não | texto até 5.000 caracteres |
 | `status` | não | `em_andamento` (padrão), `completo`, `cancelado`, `hiato` |

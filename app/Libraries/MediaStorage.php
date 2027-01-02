@@ -15,6 +15,7 @@ use RuntimeException;
  *
  * Regras de segurança:
  *  - confere o MIME real do arquivo (finfo) e confirma que é uma imagem válida;
+ *  - converte AVIF em WEBP, que todos os celulares abrem;
  *  - ignora o nome original e gera o nome no servidor;
  *  - grava apenas dentro do diretório base (sem path traversal).
  */
@@ -126,6 +127,9 @@ final class MediaStorage
     /**
      * Grava arquivos temporários já validados, todos ou nenhum. Os temporários são removidos.
      *
+     * @throws StorageException falha do servidor
+     * @throws RuntimeException AVIF que não pôde ser lido
+     *
      * @param list<array{path: string, mime: string}> $files
      *
      * @return list<string> Caminhos relativos gravados, na mesma ordem.
@@ -134,6 +138,20 @@ final class MediaStorage
     {
         $directory = trim($directory, '/\\');
         $targets   = [];
+
+        try {
+            foreach ($files as $i => $file) {
+                if ($file['mime'] === 'image/avif') {
+                    $files[$i] = $this->convertAvif($file['path']);
+                }
+            }
+        } catch (RuntimeException $e) {
+            foreach ($files as $file) {
+                @unlink($file['path']);
+            }
+
+            throw $e;
+        }
 
         foreach ($files as $file) {
             $targets[$directory . '/' . $prefix . bin2hex(random_bytes(16)) . '.' . self::EXT[$file['mime']]] = $file;
@@ -159,6 +177,69 @@ final class MediaStorage
         }
 
         return $paths;
+    }
+
+    /**
+     * Troca um AVIF temporário por um WEBP. O original só é removido se der certo.
+     *
+     * @return array{path: string, mime: string}
+     */
+    private function convertAvif(string $path): array
+    {
+        $config = config('Catalog');
+        $size   = @getimagesize($path);
+
+        if ($size === false || $size[0] * $size[1] > $config->avifMaxPixels) {
+            throw new RuntimeException('AVIF inválido ou grande demais.');
+        }
+
+        if (! is_executable($config->avifDecoder)) {
+            log_message('error', 'AVIF não convertido: instale o pacote libavif-bin.');
+
+            throw new StorageException('Falta o avifdec no servidor.');
+        }
+
+        // O avifdec escolhe o formato de saída pela extensão.
+        $png    = $path . '.png';
+        $output = $path . '.webp';
+
+        try {
+            $process = proc_open(
+                ['timeout', '60', $config->avifDecoder, '--jobs', '1', '--depth', '8', '--png-compress', '0', '--size-limit', (string) $config->avifMaxPixels, '--', $path, $png],
+                [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+                $pipes,
+            );
+
+            if ($process === false) {
+                throw new StorageException('Não foi possível executar o avifdec.');
+            }
+
+            $image = proc_close($process) === 0 ? @imagecreatefrompng($png) : false;
+
+            if ($image === false) {
+                throw new RuntimeException('AVIF inválido.');
+            }
+
+            // O WEBP vai até 16383 pixels por lado; acima disso, JPG.
+            $webp = max(imagesx($image), imagesy($image)) <= 16383;
+
+            imagepalettetotruecolor($image);
+            $saved = $webp ? imagewebp($image, $output, $config->avifWebpQuality) : imagejpeg($image, $output, 88);
+
+            if (! $saved || filesize($output) === 0) {
+                throw new StorageException('Não foi possível converter o AVIF.');
+            }
+        } catch (RuntimeException $e) {
+            @unlink($output);
+
+            throw $e;
+        } finally {
+            @unlink($png);
+        }
+
+        @unlink($path);
+
+        return ['path' => $output, 'mime' => $webp ? 'image/webp' : 'image/jpeg'];
     }
 
     /**
