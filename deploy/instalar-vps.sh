@@ -83,7 +83,7 @@ INI
 SITE=/etc/nginx/sites-available/bug-livre
 if [[ ! -f $SITE ]]; then
     IPV6=''
-    [[ -s /proc/net/if_inet6 ]] && IPV6='listen [::]:80;'
+    grep -qs . /proc/net/if_inet6 && IPV6='listen [::]:80;'
     cat > "$SITE" <<NGINX
 server {
     listen 80;
