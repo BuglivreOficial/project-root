@@ -26,7 +26,8 @@ fi
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q nginx "$DB_SERVER-server" composer git unzip certbot python3-certbot-nginx cron \
-    php$PHP-fpm php$PHP-cli php$PHP-mysql php$PHP-curl php$PHP-intl php$PHP-mbstring php$PHP-xml php$PHP-zip php$PHP-gd
+    php$PHP-fpm php$PHP-cli php$PHP-mysql php$PHP-curl php$PHP-intl php$PHP-mbstring php$PHP-xml php$PHP-zip php$PHP-gd \
+    libavif-bin
 
 # Código
 if [[ -d $DIR/.git ]]; then
@@ -77,6 +78,12 @@ max_file_uploads = 500
 memory_limit = 512M
 max_execution_time = 300
 expose_php = Off
+INI
+
+# Converter um CBZ em AVIF ocupa um processo por meio minuto; com 5 (o padrão), um lote travaria o leitor.
+cat > /etc/php/$PHP/fpm/pool.d/zz-bug-livre.conf <<INI
+[www]
+pm.max_children = 12
 INI
 
 # Nginx (se o certbot já alterou o arquivo, ele é mantido)

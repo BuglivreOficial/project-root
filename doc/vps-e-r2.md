@@ -66,6 +66,18 @@ cd /var/www/bug-livre && sudo git pull --ff-only && sudo composer install --no-d
   && sudo -u www-data php spark migrate --all && sudo systemctl reload php8.3-fpm
 ```
 
+## Páginas em AVIF
+
+O Android só abre AVIF a partir do 12, então a API converte AVIF em WEBP ao receber capas,
+páginas e CBZ. Precisa do pacote `libavif-bin` (o GD do Ubuntu não lê AVIF):
+
+```bash
+sudo apt-get install -y libavif-bin
+```
+
+Um capítulo de 14 MB leva cerca de 30 segundos para converter e ocupa um processo do PHP nesse
+tempo. Por isso a instalação sobe `pm.max_children` para 12.
+
 ## Testes
 
 `MediaTest` usa um servidor compatível com S3 quando existem `R2_TEST_ENDPOINT`,

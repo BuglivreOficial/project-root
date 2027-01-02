@@ -77,7 +77,7 @@ Aceita `multipart/form-data` (arquivos) e/ou JSON (`urls`).
 
 | Campo | Descrição |
 | --- | --- |
-| `pages[]` / `images[]` / `image[]` | Um ou mais arquivos JPG/PNG/WEBP (até 10 MB cada; tipo conferido pelo conteúdo real) |
+| `pages[]` / `images[]` / `image[]` | Um ou mais arquivos JPG/PNG/WEBP/AVIF (até 10 MB cada; tipo conferido pelo conteúdo real) |
 | `urls[]` | Um ou mais links `https://` (até 500 caracteres cada) |
 
 - É preciso enviar ao menos uma página (arquivo ou URL), senão `422`.
@@ -102,7 +102,7 @@ Envia um único arquivo (campo `file` ou `cbz`). A importação é **tudo-ou-nad
   - total extraído: até **500 MB**.
 - Validações:
   - precisa ser um ZIP válido;
-  - apenas JPG/PNG/WEBP, conferidos pelo conteúdo real (qualquer outro tipo → `422`);
+  - apenas JPG/PNG/WEBP/AVIF, conferidos pelo conteúdo real (qualquer outro tipo → `422`);
   - são **ignorados** `__MACOSX`, arquivos ocultos (`._`), pastas e `ComicInfo.xml`;
   - **nunca** usa nome/caminho interno do ZIP (proteção contra path traversal);
   - ordem natural: `2.jpg` vem antes de `10.jpg`.

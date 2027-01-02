@@ -23,7 +23,7 @@ class Page extends ApiController
 {
     private const MAX_URL       = 500;
     private const STORE_BATCH   = 16;
-    private const IMAGE_EXT     = ['jpg', 'jpeg', 'png', 'webp'];
+    private const IMAGE_EXT     = ['jpg', 'jpeg', 'png', 'webp', 'avif'];
     private const IGNORED_FILES = ['comicinfo.xml'];
 
     private ?MediaStorage $storage = null;
@@ -71,7 +71,7 @@ class Page extends ApiController
         } catch (StorageException) {
             return $this->storageError();
         } catch (RuntimeException) {
-            return $this->failValidationErrors(['pages' => 'Cada arquivo deve ser JPG, PNG ou WEBP de até 10 MB.']);
+            return $this->failValidationErrors(['pages' => 'Cada arquivo deve ser JPG, PNG, WEBP ou AVIF de até 10 MB.']);
         }
 
         foreach ($urls as $url) {
@@ -249,7 +249,7 @@ class Page extends ApiController
                 return $this->storageError();
             }
 
-            return $this->failValidationErrors(['file' => 'O CBZ contém uma imagem inválida (use JPG, PNG ou WEBP de até 10 MB).']);
+            return $this->failValidationErrors(['file' => 'O CBZ contém uma imagem inválida (use JPG, PNG, WEBP ou AVIF de até 10 MB).']);
         }
 
         $zip->close();

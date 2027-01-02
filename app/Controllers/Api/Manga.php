@@ -876,7 +876,7 @@ class Manga extends ApiController
 
         if (! $hasFile && ! $hasUrl) {
             return $required
-                ? $this->failValidationErrors(['cover' => 'Envie a capa (arquivo JPG/PNG/WEBP) ou cover_url.'])
+                ? $this->failValidationErrors(['cover' => 'Envie a capa (arquivo JPG/PNG/WEBP/AVIF) ou cover_url.'])
                 : [];
         }
 
@@ -899,7 +899,7 @@ class Manga extends ApiController
         } catch (StorageException) {
             return $this->failServerError('Não foi possível guardar a capa. Tente novamente.');
         } catch (RuntimeException) {
-            return $this->failValidationErrors(['cover' => 'Arquivo de capa inválido. Use JPG, PNG ou WEBP de até 10 MB.']);
+            return $this->failValidationErrors(['cover' => 'Arquivo de capa inválido. Use JPG, PNG, WEBP ou AVIF de até 10 MB.']);
         }
     }
 
