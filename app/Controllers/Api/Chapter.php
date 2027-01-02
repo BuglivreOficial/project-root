@@ -416,7 +416,7 @@ class Chapter extends ApiController
         if (array_key_exists('number', $body)) {
             $number = $this->normalizeNumber($body['number']);
             if ($number === false) {
-                $errors['number'] = 'Informe um número decimal positivo (até 8 casas inteiras e 2 decimais).';
+                $errors['number'] = 'Informe um número decimal a partir de 0 (até 8 casas inteiras e 2 decimais).';
             } else {
                 $data['number'] = $number;
             }
@@ -454,11 +454,12 @@ class Chapter extends ApiController
 
         $number = (float) trim($value);
 
-        if ($number <= 0 || $number > self::MAX_NUMBER) {
+        if ($number < 0 || $number > self::MAX_NUMBER) {
             return false;
         }
 
-        return sprintf('%.2f', $number);
+        // abs() evita que "-0" vire "-0.00".
+        return sprintf('%.2f', abs($number));
     }
 
     /**

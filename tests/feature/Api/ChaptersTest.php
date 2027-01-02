@@ -87,12 +87,34 @@ final class ChaptersTest extends ApiTestCase
             ->assertStatus(422);
     }
 
-    public function testCreateWithZeroNumberFails(): void
+    public function testCreateWithNegativeNumberFails(): void
     {
         $seed = $this->seedManga();
 
-        $this->json('POST', 'api/mangas/' . $seed['manga_id'] . '/chapters', ['number' => 0])
+        $this->json('POST', 'api/mangas/' . $seed['manga_id'] . '/chapters', ['number' => -1])
             ->assertStatus(422);
+    }
+
+    public function testChapterZeroComesBeforeChapterOne(): void
+    {
+        $seed = $this->seedManga();
+        $path = 'api/mangas/' . $seed['manga_id'] . '/chapters';
+        $one  = $this->decode($this->json('POST', $path, ['number' => '1']))['data']['id'];
+
+        $created = $this->json('POST', $path, ['number' => 0]);
+        $created->assertStatus(201);
+        $zero = $this->decode($created)['data'];
+        $this->assertSame('0.00', $zero['number']);
+
+        // "-0" é o mesmo capítulo.
+        $this->json('POST', $path, ['number' => '-0'])->assertStatus(409);
+
+        $this->assertSame($one, $this->decode($this->getJson('api/chapters/' . $zero['id']))['data']['next_id']);
+        $this->assertSame($zero['id'], $this->decode($this->getJson('api/chapters/' . $one))['data']['previous_id']);
+        $this->assertSame(
+            $zero['id'],
+            $this->decode($this->getJson('api/mangas/' . $seed['manga_id']))['data']['first_chapter_id'],
+        );
     }
 
     public function testDuplicateNumberReturnsConflict(): void

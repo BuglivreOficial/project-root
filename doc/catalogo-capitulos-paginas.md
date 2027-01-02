@@ -30,7 +30,7 @@
 
 | Campo | Obrigatório | Regras |
 | --- | --- | --- |
-| `number` | sim (na criação) | decimal positivo, único **dentro do mangá** (inclusive na lixeira); até 8 dígitos inteiros e 2 decimais; normalizado para 2 casas (`1.5` → `1.50`) |
+| `number` | sim (na criação) | decimal a partir de 0 (o capítulo 0 é aceito), único **dentro do mangá** (inclusive na lixeira); até 8 dígitos inteiros e 2 decimais; normalizado para 2 casas (`1.5` → `1.50`) |
 | `title` | não | texto até 255 caracteres |
 
 ### Listagem — query string
