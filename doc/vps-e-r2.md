@@ -23,6 +23,10 @@ R2_SECRET_ACCESS_KEY = ...
 R2_PUBLIC_URL = https://img.seudominio.com
 ```
 
+Se o bucket foi criado na jurisdição da União Europeia, o endereço é
+`https://<id da conta>.eu.r2.cloudflarestorage.com`. Sem o `.eu`, o R2 responde
+`403 AccessDenied`.
+
 Com `MEDIA_DRIVER = local` (padrão), tudo continua em `public/uploads`.
 
 ## 2. VPS
